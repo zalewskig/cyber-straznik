@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 Wazuh -> ESP32 Cyber-Straznik Alert Bridge v2.4 (Multithreaded + Persistent State + Long-Polling)
 Pomyslodawca i Autor (Creator & Author): Grzegorz Zalewski
@@ -7,7 +7,7 @@ Licencja: MIT (wymagane zachowanie informacji o autorze/pomyslodawcy)
 Uslugi i punkty koncowe:
 - GET  /alert   : Pobranie biezacego stanu dla ESP32 + zegar serwera (obsluga ?wait=&last_id=&last_seq=&boot_id=)
 - GET  /health  : Diagnostyka stanu mostka, boot_id, uptime i licznik alertow
-- GET  /history : Historia ostatnich 20 alertow dla panelu SOC (wymaga X-Token poza localhost)
+- GET  /history : Historia ostatnich alertow (HISTORY_MAX) dla panelu SOC (wymaga X-Token poza localhost)
 - POST /push    : Odbior alertu z integracji Wazuh (custom-esp32.py lub webhook)
 - POST /alert   : Kompatybilny alias dla /push
 - POST /ack     : Zdalne potwierdzenie incydentu (wyciszenie i powrot do czuwania)
@@ -17,6 +17,8 @@ Uslugi i punkty koncowe:
 
 import os
 import re
+import sys
+import hmac
 import uuid
 import json
 import time
@@ -27,7 +29,30 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 LISTEN_HOST = "0.0.0.0"
 LISTEN_PORT = 8888
-API_TOKEN = os.environ.get("WAZUH_BRIDGE_TOKEN", "CHANGE_ME_TOKEN")
+# Token NIE jest przechowywany w kodzie. Zrodla (w kolejnosci): zmienna srodowiskowa
+# WAZUH_BRIDGE_TOKEN albo plik wskazany w WAZUH_BRIDGE_TOKEN_FILE (domyslnie /var/ossec/etc/wazuh-bridge.token).
+TOKEN_FILE = os.environ.get("WAZUH_BRIDGE_TOKEN_FILE", "/var/ossec/etc/wazuh-bridge.token")
+PLACEHOLDER_TOKEN = "CHANGE_ME_TOKEN"
+
+
+def load_api_token():
+    tok = os.environ.get("WAZUH_BRIDGE_TOKEN", "").strip()
+    if not tok and TOKEN_FILE and os.path.isfile(TOKEN_FILE):
+        try:
+            with open(TOKEN_FILE, "r", encoding="utf-8") as f:
+                tok = f.read().strip()
+        except OSError:
+            tok = ""
+    return tok
+
+
+API_TOKEN = load_api_token()
+# Zaufanie do localhost (integracja Wazuh na tym samym hoscie). Wylacz (0) za reverse proxy.
+TRUST_LOCALHOST = os.environ.get("WAZUH_BRIDGE_TRUST_LOCALHOST", "1") != "0"
+CORS_ORIGIN = os.environ.get("WAZUH_BRIDGE_CORS_ORIGIN", "*")
+HISTORY_MAX = 20  # jedna stala: pamiec, zapis stanu i /history
+AUTH_FAIL_LIMIT = 10     # nieudanych prob na okno
+AUTH_FAIL_WINDOW = 60.0  # sekundy (blokada tyle samo)
 MIN_LEVEL = 12  # Prog krytyczny zgodny z ESP32 (Level >= 12)
 LOG_FILE = "/var/ossec/logs/integrations.log"
 STATE_FILE = "/var/ossec/logs/wazuh-bridge-state.json"
@@ -40,6 +65,8 @@ server_start_time = time.time()
 alert_lock = threading.Lock()
 state_cond = threading.Condition(alert_lock)
 state_seq = 0
+auth_fail_lock = threading.Lock()
+auth_fail_log = {}
 
 
 def make_idle_alert(alert_id=0):
@@ -69,8 +96,8 @@ def log(msg):
     try:
         with open(LOG_FILE, "a", encoding="utf-8") as f:
             f.write(line)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"{now} wazuh-bridge: BLAD zapisu logu {LOG_FILE}: {e}", file=sys.stderr, flush=True)
 
 
 def load_state(state_path=None):
@@ -114,7 +141,7 @@ def save_state(state_path=None):
     try:
         payload = {
             "current_alert": current_alert,
-            "history": alert_history[-20:],
+            "history": alert_history[-HISTORY_MAX:],
         }
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=True)
@@ -156,8 +183,11 @@ def detect_category(groups, desc, rule_id="0"):
     d_str = str(desc).lower()
     combined = f"{g_str} {d_str}"
 
+    def has_any(keys):
+        return any(re.search(r"(?<![a-z0-9])" + re.escape(k), combined) for k in keys)
+
     # 2. Malware / Defense Evasion / Ransomware
-    if any(k in combined for k in [
+    if has_any([
         "powershell", "scriptblock", "mimikatz", "cobalt", "ransomware",
         "yara", "rootcheck", "virus", "trojan", "malware", "backdoor",
         "clamav", "amavis", "malware_email", "gpo_attack", "defense_evasion"
@@ -165,14 +195,14 @@ def detect_category(groups, desc, rule_id="0"):
         return "malware"
 
     # 3. Web / Aplikacje / Webshell / Kontenery
-    if any(k in combined for k in [
+    if has_any([
         "www_exec", "webshell", "rce", "sqli", "injection", "xss",
         "apache", "nginx", "traefik", "web", "http", "docker", "cms_probe", "dirbuster", "web_scan"
     ]):
         return "web"
 
     # 4. Uwierzytelnianie / AD / Konta uprzywilejowane / Poczta
-    if any(k in combined for k in [
+    if has_any([
         "ssh", "auth", "login", "pam", "password", "failure", "brute",
         "spraying", "lateral_movement", "privileged_account", "privileged_access",
         "local_admin", "break_glass", "audit_tampering", "privilege_escalation",
@@ -182,7 +212,7 @@ def detect_category(groups, desc, rule_id="0"):
         return "auth"
 
     # 5. Perymetr / FortiGate / Zapora / Skany
-    if any(k in combined for k in [
+    if has_any([
         "fortigate", "firewall", "drop", "deny", "blacklist", "iptables", "ddos", "flood", "syn_flood", "denial", "recon", "scan",
         "port_scan", "suricata", "network_ids", "ips_alert"
     ]) or re.search(r"\b(ips|ids)\b", combined):
@@ -238,7 +268,7 @@ class AlertBridgeHandler(BaseHTTPRequestHandler):
         pass
 
     def send_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", CORS_ORIGIN)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Token")
 
@@ -254,12 +284,29 @@ class AlertBridgeHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
 
+    def _client_ip(self):
+        return self.client_address[0]
+
     def _is_authorized(self, allow_localhost=False):
-        if allow_localhost and self.client_address[0] in LOCALHOST_IPS:
+        ip = self._client_ip()
+        # localhost ufamy tylko, gdy zadanie nie przeszlo przez proxy (brak naglowkow forwarded)
+        proxied = bool(self.headers.get("X-Forwarded-For") or self.headers.get("Forwarded"))
+        if allow_localhost and TRUST_LOCALHOST and not proxied and ip in LOCALHOST_IPS:
             return True
         if not API_TOKEN:
-            return True
-        return self.headers.get("X-Token", "") == API_TOKEN
+            return False  # brak tokena = odmowa (serwer i tak nie wystartuje)
+        now = time.monotonic()
+        with auth_fail_lock:
+            fails = [t for t in auth_fail_log.get(ip, []) if now - t < AUTH_FAIL_WINDOW]
+            auth_fail_log[ip] = fails
+            if len(fails) >= AUTH_FAIL_LIMIT:
+                return False
+        given = self.headers.get("X-Token", "").encode("utf-8")
+        ok = hmac.compare_digest(given, API_TOKEN.encode("utf-8"))
+        if not ok:
+            with auth_fail_lock:
+                auth_fail_log.setdefault(ip, []).append(now)
+        return ok
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -324,7 +371,7 @@ class AlertBridgeHandler(BaseHTTPRequestHandler):
             with alert_lock:
                 payload = {
                     "latest": build_alert_payload(),
-                    "history": list(alert_history[-20:]),
+                    "history": list(alert_history[-HISTORY_MAX:]),
                 }
             self._send_json(200, payload)
 
@@ -421,8 +468,8 @@ class AlertBridgeHandler(BaseHTTPRequestHandler):
                 }
                 current_alert = entry
                 alert_history.append(entry)
-                if len(alert_history) > 50:
-                    alert_history.pop(0)
+                if len(alert_history) > HISTORY_MAX:
+                    del alert_history[:-HISTORY_MAX]
                 state_seq += 1
                 save_state()
                 state_cond.notify_all()
@@ -452,6 +499,10 @@ class AlertBridgeHandler(BaseHTTPRequestHandler):
 
 
 def run_server():
+    if not API_TOKEN or API_TOKEN == PLACEHOLDER_TOKEN:
+        print("BLAD: brak tokena API. Ustaw WAZUH_BRIDGE_TOKEN lub plik " + TOKEN_FILE +
+              " (nie uzywaj wartosci CHANGE_ME_TOKEN).", file=sys.stderr, flush=True)
+        sys.exit(2)
     with alert_lock:
         load_state()
     server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), AlertBridgeHandler)

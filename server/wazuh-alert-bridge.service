@@ -5,7 +5,8 @@ After=network.target
 [Service]
 Type=simple
 User=root
-Environment=WAZUH_BRIDGE_TOKEN=CHANGE_ME_TOKEN
+# Token w pliku poza repozytorium (chmod 600), zmienna WAZUH_BRIDGE_TOKEN=...
+EnvironmentFile=/etc/default/wazuh-alert-bridge
 ExecStart=/usr/bin/python3 /opt/skrypty/wazuh-alert-bridge.py
 Restart=always
 RestartSec=3

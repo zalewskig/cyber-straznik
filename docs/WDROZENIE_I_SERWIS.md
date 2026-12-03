@@ -121,3 +121,13 @@ cat /var/ossec/logs/wazuh-bridge-state.json
 ```
 
 Na koniec jedna rzecz z praktyki: przy kazdej zmianie tokena pamietaj o wszystkich trzech miejscach naraz (`wazuh-alert-bridge.service`, `ossec.conf` oraz NVS na ESP32), inaczej po restarcie plytka przywita Cie szybko migajaca kropka `HTTP 401`.
+
+## Token mostka (od v2.5)
+Mostek nie startuje bez tokena. Na serwerze:
+```bash
+echo 'WAZUH_BRIDGE_TOKEN=TWOJ_TOKEN' | sudo tee /etc/default/wazuh-alert-bridge
+sudo chmod 600 /etc/default/wazuh-alert-bridge
+sudo systemctl daemon-reload && sudo systemctl restart wazuh-alert-bridge
+```r
+Ten sam token wpisz w `wazuh_eyes/secrets.h` (wzor: `secrets.example.h`) i w `api_key` integracji Wazuh. Opcje: `WAZUH_BRIDGE_TRUST_LOCALHOST=0` (za reverse proxy), `WAZUH_BRIDGE_CORS_ORIGIN`. Publiczny katalog odswiezysz `.\build_public.ps1`.
+

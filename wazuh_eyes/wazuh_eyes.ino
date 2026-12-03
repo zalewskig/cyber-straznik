@@ -47,7 +47,14 @@ WebServer server(80);
 Preferences prefs;
 I2SClass i2s;
 
-char apiToken[40] = "CHANGE_ME_TOKEN";
+// Domyslny token pochodzi z pliku secrets.h (poza repozytorium, patrz secrets.example.h).
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef DEFAULT_API_TOKEN
+#define DEFAULT_API_TOKEN "CHANGE_ME_TOKEN"
+#endif
+char apiToken[40] = DEFAULT_API_TOKEN;
 const char* MDNS_HOST = "wazuh-eyes";
 
 // Konfiguracja odpytywania mostka Wazuh na serwerze:
@@ -394,7 +401,7 @@ bool getCurrentHourMin(int& hourOut, int& minOut) {
 // ============================================================================
 // STAN I ANIMACJE ŻÓŁTEJ CZĘŚCI EKRANU (Y = 0..15)
 // ============================================================================
-// Elementy tla na pasku statusu: gwiazdy, ptak, UFO i mysliwce
+// (Chmurki usunięte na prośbę użytkownika - niebo jest czyste dla gwiazd, ptaka, UFO i myśliwców)
 float bird_x = 160.0f;
 bool bird_wing_up = false;
 unsigned long lastBirdWingTime = 0;
@@ -2232,7 +2239,7 @@ String otaErrMsg = "";
 void handleOtaUpload() {
   HTTPUpload& upload = server.upload();
   if (upload.status == UPLOAD_FILE_START) {
-    otaAuthOk = (strlen(apiToken) == 0) || (server.hasHeader("X-Token") && server.header("X-Token") == String(apiToken));
+    otaAuthOk = (strlen(apiToken) > 0) && server.hasHeader("X-Token") && server.header("X-Token") == String(apiToken);
     otaUpdateStarted = false;
     otaErrMsg = "";
     if (!otaAuthOk) {
@@ -2863,10 +2870,10 @@ void setup() {
   String savedPass = prefs.getString("pass", "");
   String eapUser = prefs.getString("eap_user", "");
   String eapPass = prefs.getString("eap_pass", "");
-  String savedToken = prefs.getString("token", "CHANGE_ME_TOKEN");
+  String savedToken = prefs.getString("token", DEFAULT_API_TOKEN);
   savedToken.toCharArray(apiToken, sizeof(apiToken));
 
-  Serial.printf("[CONFIG] Token: %s\n", apiToken);
+  Serial.printf("[CONFIG] Token: %s (dlugosc %u)\n", strlen(apiToken) ? "ustawiony" : "BRAK", (unsigned)strlen(apiToken));
   Serial.printf("[CONFIG] Zapisane: SSID='%s', EAP User='%s', EAP Pass Len=%d, Pass Len=%d\n", 
     savedSSID.c_str(), eapUser.c_str(), eapPass.length(), savedPass.length());
 

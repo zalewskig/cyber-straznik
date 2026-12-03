@@ -28,3 +28,5 @@ Desktop.ini
 # Opcjonalnie: w razie dodania lokalnych plikow sekretow
 *.env
 secrets.local.*
+
+secrets.h

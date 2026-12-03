@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Wazuh -> ESP32 Cyber-Straznik Alert Bridge v2.4 (Multithreaded + Persistent State + Long-Polling)
+Wazuh -> ESP32 Cyber-Straznik Alert Bridge v2.5 (Multithreaded + Persistent State + Long-Polling)
 Pomyslodawca i Autor (Creator & Author): Grzegorz Zalewski
 Licencja: MIT (wymagane zachowanie informacji o autorze/pomyslodawcy)
 
@@ -507,7 +507,7 @@ def run_server():
         load_state()
     server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), AlertBridgeHandler)
     server.daemon_threads = True
-    log(f"Serwis wazuh-alert-bridge v2.4 (multithreaded + long-polling, boot_id={BOOT_ID}) wystartowal na {LISTEN_HOST}:{LISTEN_PORT}")
+    log(f"Serwis wazuh-alert-bridge v2.5 (multithreaded + long-polling, boot_id={BOOT_ID}) wystartowal na {LISTEN_HOST}:{LISTEN_PORT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

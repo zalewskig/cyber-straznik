@@ -3,7 +3,7 @@
 **Pomyslodawca i Autor:** Grzegorz Zalewski  
 **Licencja:** [MIT](../LICENSE)
 
-Specyfikacja sprzetu GZEEK Xmini-C3, podzial zadan FreeRTOS w firmware `wazuh_eyes.ino` (v2.4), protokol Long-Polling mostka `wazuh-alert-bridge.py`, klasyfikacja alertow oraz endpointy HTTP i komendy Serial.
+Specyfikacja sprzetu GZEEK Xmini-C3, podzial zadan FreeRTOS w firmware `wazuh_eyes.ino` (v2.5), protokol Long-Polling mostka `wazuh-alert-bridge.py`, klasyfikacja alertow oraz endpointy HTTP i komendy Serial.
 
 ---
 
@@ -69,7 +69,7 @@ Klucze trwale w pamieci flash: `ssid`, `pass`, `eap_user`, `eap_pass`, `token`, 
 
 ---
 
-## 3. Mostek `wazuh-alert-bridge.py` (v2.4)
+## 3. Mostek `wazuh-alert-bridge.py` (v2.5)
 
 ### 3.1. Mechanizm Long-Polling
 1. Pierwsze zapytanie po starcie ESP32 (oraz pierwsza proba po kazdym bledzie `lastBridgeHttpCode != 200`) idzie z `?wait=0` i timeoutem `3500 ms`, zeby natychmiast pobrac czas, `id`, `seq` i `boot_id`.

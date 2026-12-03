@@ -20,7 +20,7 @@
 #include <Update.h>
 #include "vader_pcm.h"
 
-#define FW_VERSION "v2.4"
+#define FW_VERSION "v2.5"
 
 // ============================================================================
 // HARDWARE PROFILE: GZEEK Xmini-C3 (ESP32-C3 Conference Badge)

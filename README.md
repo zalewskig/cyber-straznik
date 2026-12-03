@@ -1,4 +1,4 @@
-# GZEEK Cyber-Straznik Wazuh (v2.4)
+# GZEEK Cyber-Straznik Wazuh (v2.5)
 
 **Pomyslodawca i Autor:** Grzegorz Zalewski  
 **Licencja:** [MIT](LICENSE) (Open Source, wymagane zachowanie informacji o autorze i pomyslodawcy)
@@ -10,7 +10,7 @@ Biurkowy sygnalizator incydentow SIEM Wazuh zbudowany na plytce **GZEEK Xmini-C3
 Ruch sieciowy idzie wylacznie w jedna strone: od ESP32-C3 do mostka na porcie `8888/TCP`. Serwer SIEM nie musi wiedziec, pod jakim adresem IP aktualnie siedzi mikrokontroler ani przebijac sie przez NAT czy zapore do podsieci Wi-Fi.
 
 ```text
-[Wazuh Manager] ---> custom-esp32.py ---> [wazuh-alert-bridge.py v2.4 :8888]
+[Wazuh Manager] ---> custom-esp32.py ---> [wazuh-alert-bridge.py v2.5 :8888]
  (Level >= 12)       POST /push (local)        (<WAZUH_SERVER_IP>:8888)
                                                          ^
                                                          | GET /alert?wait=7&last_id=...&last_seq=...
@@ -23,9 +23,9 @@ Ruch sieciowy idzie wylacznie w jedna strone: od ESP32-C3 do mostka na porcie `8
 
 | Sciezka | Co robi |
 | :--- | :--- |
-| [`wazuh_eyes/wazuh_eyes.ino`](wazuh_eyes/wazuh_eyes.ino) | Firmware Arduino/ESP32-C3 (v2.4): OLED SSD1306, animacje oczu, audio I2S, Long-Polling, Web Dashboard i OTA |
+| [`wazuh_eyes/wazuh_eyes.ino`](wazuh_eyes/wazuh_eyes.ino) | Firmware Arduino/ESP32-C3 (v2.5): OLED SSD1306, animacje oczu, audio I2S, Long-Polling, Web Dashboard i OTA |
 | [`wazuh_eyes/vader_pcm.h`](wazuh_eyes/vader_pcm.h) | Probki audio PCM 16 kHz / 16-bit Mono wbudowane we flash (8.40 s) |
-| [`server/wazuh-alert-bridge.py`](server/wazuh-alert-bridge.py) | Wielowatkowy mostek HTTP v2.4 (Long-Polling, zapis stanu do JSON, historia 20 alertow, CORS, `X-Token`) |
+| [`server/wazuh-alert-bridge.py`](server/wazuh-alert-bridge.py) | Wielowatkowy mostek HTTP v2.5 (Long-Polling, zapis stanu do JSON, historia 20 alertow, CORS, `X-Token`) |
 | [`server/custom-esp32.py`](server/custom-esp32.py) | Skrypt integracji Wazuh (`/var/ossec/integrations/custom-esp32.py`) dla alertow `Level >= 12` |
 | [`server/ossec_integration_snippet.xml`](server/ossec_integration_snippet.xml) | Gotowy blok `<integration>` do `/var/ossec/etc/ossec.conf` |
 | [`server/wazuh-alert-bridge.service`](server/wazuh-alert-bridge.service) | Plik uslugi `systemd` dla mostka |

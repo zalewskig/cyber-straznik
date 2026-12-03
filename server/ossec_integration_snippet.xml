@@ -1,0 +1,12 @@
+<!-- ===================================================================== -->
+<!-- Wklej ponizszy blok do /var/ossec/etc/ossec.conf wewnatrz <ossec_config> -->
+<!-- ===================================================================== -->
+
+<integration>
+  <name>custom-esp32.py</name>
+  <hook_url>http://127.0.0.1:8888/push</hook_url>
+  <api_key>CHANGE_ME_TOKEN</api_key>
+  <!-- Reaguj wylacznie na alerty krytyczne od poziomu 12 w gore (CRITICAL / DEFCON 2) -->
+  <level>12</level>
+  <alert_format>json</alert_format>
+</integration>

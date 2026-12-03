@@ -1,0 +1,30 @@
+# Lokalne archiwum skryptow diagnostycznych i backupow flash
+_archive/
+*.bak
+*.bak2
+*.bin
+*.wav
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+
+# Arduino / ESP32 build artifacts
+build/
+*.elf
+*.map
+*.partitions.bin
+*.bootloader.bin
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# Opcjonalnie: w razie dodania lokalnych plikow sekretow
+*.env
+secrets.local.*

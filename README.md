@@ -60,8 +60,8 @@ Ruch sieciowy idzie wylacznie w jedna strone: od ESP32-C3 do mostka na porcie `8
 
 ### 1. Zmiana domyslnego tokena i IP serwera
 Przed wdrozeniem podmien `CHANGE_ME_TOKEN` oraz `192.0.2.10` na wlasne dane w plikach:
-- [`wazuh_eyes/wazuh_eyes.ino`](wazuh_eyes/wazuh_eyes.ino) (`apiToken`, `wazuhServerIp`), albo ustaw je pozniej przez portal AP / USB Serial,
-- [`server/wazuh-alert-bridge.service`](server/wazuh-alert-bridge.service) (`WAZUH_BRIDGE_TOKEN`),
+- `wazuh_eyes/secrets.h` (skopiuj z [`secrets.example.h`](wazuh_eyes/secrets.example.h); plik jest w `.gitignore`) oraz `wazuhServerIp` w [`wazuh_eyes/wazuh_eyes.ino`](wazuh_eyes/wazuh_eyes.ino), albo ustaw je pozniej przez portal AP / USB Serial,
+- `/etc/default/wazuh-alert-bridge` na serwerze: `WAZUH_BRIDGE_TOKEN=...` (plik uzywany przez [`wazuh-alert-bridge.service`](server/wazuh-alert-bridge.service); mostek bez tokena nie wystartuje),
 - [`server/ossec_integration_snippet.xml`](server/ossec_integration_snippet.xml) (`<api_key>`),
 - [`test_alert.ps1`](test_alert.ps1) (parametr `-Token`).
 
@@ -76,6 +76,7 @@ Skrypt sam ustawia wymagane flagi plytki (`FlashFreq=40,FlashMode=dio,FlashSize=
 sudo mkdir -p /opt/skrypty
 sudo cp server/wazuh-alert-bridge.py /opt/skrypty/wazuh-alert-bridge.py
 sudo cp server/wazuh-alert-bridge.service /etc/systemd/system/wazuh-alert-bridge.service
+echo 'WAZUH_BRIDGE_TOKEN=TWOJ_TOKEN' | sudo tee /etc/default/wazuh-alert-bridge && sudo chmod 600 /etc/default/wazuh-alert-bridge
 sudo systemctl daemon-reload && sudo systemctl enable --now wazuh-alert-bridge
 ```
 

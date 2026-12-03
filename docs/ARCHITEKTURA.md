@@ -91,6 +91,14 @@ Mostek przyjmuje zarowno plaski JSON z `custom-esp32.py`, jak i natywny zagniezd
 - **`firewall`**: zapora (FortiGate/iptables), skany portow, DDoS/SYN flood, alerty Suricata IPS/IDS.
 - **`system`**: kopie zapasowe, bledy uslug, naruszenia integralnosci FIM (kategoria domyslna).
 
+### 3.4. Bezpieczenstwo mostka (od v2.5)
+- **Token API** nie jest zapisany w kodzie: zmienna `WAZUH_BRIDGE_TOKEN` albo plik `WAZUH_BRIDGE_TOKEN_FILE` (domyslnie `/var/ossec/etc/wazuh-bridge.token`). Bez tokena (lub z wartoscia `CHANGE_ME_TOKEN`) mostek odmawia startu.
+- Porownanie tokena `hmac.compare_digest`; pusty token nigdy nie oznacza dostepu bez autoryzacji.
+- **Limit prob:** 10 blednych prob na adres IP w oknie 60 s, potem odmowa (401) przez kolejne 60 s.
+- **Localhost:** zaufany tylko dla `/history`, `/push`, `/ack` i tylko bez naglowkow `X-Forwarded-For`/`Forwarded`; wylaczany przez `WAZUH_BRIDGE_TRUST_LOCALHOST=0` (np. za reverse proxy).
+- **CORS:** domyslnie `*`, zmieniany przez `WAZUH_BRIDGE_CORS_ORIGIN`. Historia: jedna stala `HISTORY_MAX = 20`.
+- **Firmware:** token domyslny z `wazuh_eyes/secrets.h` (poza repozytorium, wzor `secrets.example.h`); token nie jest wypisywany na Serial; OTA odrzuca pusty token.
+
 ---
 
 ## 4. Interfejsy HTTP (API)

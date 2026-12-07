@@ -2615,7 +2615,8 @@ void pollWazuhTask(void *pvParameters) {
     if (WiFi.status() != WL_CONNECTED) {
       unsigned long now = millis();
       bool l2HandshakeActive = (wifiL2Connected && (now - lastWifiL2Ms < 20000));
-      unsigned long retryInterval = 60000UL;
+      // Szybkie ponawianie (15 s), a po nieudanym cyklu 30 s - hotspot/AP moze pojawic sie pozniej niz urzadzenie.
+      unsigned long retryInterval = (failedWifiCycles == 0) ? 15000UL : 30000UL;
       if (!l2HandshakeActive && !wifiAttemptInProgress && (now - lastReconnectAttempt > retryInterval)) {
         lastReconnectAttempt = millis();
         String savedSSID = prefs.getString("ssid", "");
@@ -2624,6 +2625,22 @@ void pollWazuhTask(void *pvParameters) {
         String savedPass = prefs.getString("pass", "");
         if (eapPass.length() == 0 && savedPass.length() > 0) {
           eapPass = savedPass;
+        }
+        if (savedSSID.length() > 0 && eapUser.length() == 0) {
+          // WPA2-PSK: laczymy sie dopiero, gdy AP jest widoczny. Brak AP (np. wylaczony hotspot laptopa)
+          // nie jest awaria urzadzenia - nie liczymy cykli i nie restartujemy ukladu.
+          int n = WiFi.scanNetworks(false, true);
+          bool ssidVisible = false;
+          for (int i = 0; i < n; i++) {
+            if (WiFi.SSID(i) == savedSSID) { ssidVisible = true; break; }
+          }
+          WiFi.scanDelete();
+          if (!ssidVisible) {
+            Serial.println("[WIFI] SSID '" + savedSSID + "' niewidoczny (AP wylaczony?) - ponowne skanowanie za 15 s");
+            lastReconnectAttempt = millis();
+            vTaskDelay(pdMS_TO_TICKS(1500));
+            continue;
+          }
         }
         if (savedSSID.length() > 0) {
           Serial.println("[WIFI] Wznawianie polaczenia w tle (czysty reset RF/EAP)...");
